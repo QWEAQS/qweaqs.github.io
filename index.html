@@ -1,0 +1,146 @@
+<!DOCTYPE html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>POLITICA 3D</title>
+<style>
+:root{--bg:#0a1230;--p:#121c45;--g:#d4af37;--t:#eef;--ok:#3ecf8e;--no:#ef5b5b;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;height:100%;background:var(--bg);color:var(--t);font:14px system-ui,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#hd{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#0a1230dd;border-bottom:1px solid var(--g);z-index:5}
+#hd h1{margin:0;font-size:18px;color:var(--g);letter-spacing:2px}.demo{background:var(--no);color:#fff;border-radius:6px;padding:2px 6px;font-size:11px}
+.b{background:var(--g);color:#111;border:0;border-radius:8px;padding:7px 12px;font-weight:700;cursor:pointer;margin:2px}.b.s{background:#1d2a5c;color:var(--t);border:1px solid var(--g)}.b:disabled{opacity:.4;cursor:default}
+#lb{position:fixed;right:10px;top:84px;width:260px;background:#0a1230ee;border:1px solid var(--g);border-radius:12px;padding:10px;z-index:4;max-height:55vh;overflow:auto}#lb.me{outline:2px solid var(--g)}
+.bar{height:7px;background:#243066;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g);transition:width .5s}
+.ov{position:fixed;inset:0;background:#050a1ccc;display:flex;align-items:center;justify-content:center;z-index:10;padding:12px}
+.card{background:var(--p);border:1px solid var(--g);border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:90vh;overflow:auto}
+.o{display:block;width:100%;text-align:left;margin:6px 0;padding:10px;background:#1d2a5c;color:var(--t);border:1px solid #3a4a86;border-radius:10px;cursor:pointer;font:inherit}.o.ok{background:#14532d;border-color:var(--ok)}.o.no{background:#7f1d1d;border-color:var(--no)}
+.slot{border:2px dashed #3a4a86;border-radius:10px;padding:8px;margin:6px 0;min-height:24px}.slot.ok{border-color:var(--ok)}.slot.no{border-color:var(--no)}
+.chip{display:inline-block;background:var(--g);color:#111;border-radius:16px;padding:6px 12px;margin:3px;cursor:grab;font-weight:600}.chip.sel{outline:3px solid #fff}
+#tip{position:fixed;pointer-events:none;background:#0a1230f0;border:1px solid var(--g);border-radius:8px;padding:6px 10px;z-index:6;display:none;max-width:240px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--g);color:#111;padding:8px 14px;border-radius:10px;z-index:20;display:none;font-weight:700}
+#zm{position:fixed;left:10px;bottom:10px;z-index:4}textarea,input{background:#0a1230;color:var(--t);border:1px solid #3a4a86;border-radius:8px;padding:7px;font:inherit}textarea{width:100%;min-height:50px}.row{border-top:1px solid #3a4a86;padding:8px 0}.h{display:none}
+@media(max-width:700px){#lb{top:auto;bottom:56px;left:8px;right:8px;width:auto;max-height:26vh}}
+</style></head><body>
+<canvas id="cv"></canvas><div id="hd"></div><div id="lb"></div><div id="tip"></div><div id="toast"></div><div id="zm"><button class="b" onclick="zoom(-5)">＋</button><button class="b" onclick="zoom(5)">－</button></div><div id="md"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),KEY='p3d';
+const NM=['Президент сарайы','Парламент','Сот ғимараты','Саяси университет','Халықаралық орталық','Медиа орталық','МЕМЛЕКЕТТІ ҚҰТҚАР'];
+const DS=['Мемлекет және билік','Демократия және заң шығару','Конституция және құқық','Идеологиялар','Дипломатия','Саяси коммуникация','Финалдық симуляция'];
+const TN=['Либералдар','Реформаторлар','Дипломаттар','Стратегтер','Аналитиктер','Инноваторлар'];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const rc=()=>Math.floor(1000+Math.random()*9000);
+function init(){return{run:true,end:0,teams:TN.map((n,i)=>({n,code:'T'+(i+1)+'-'+rc(),pts:{},done:{},adj:0,ppl:'',sub:null}))}}
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=S||init();
+let ME=null;try{ME=localStorage.getItem('p3dme')}catch(e){}
+let ADM=false;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}refresh()}
+addEventListener('storage',e=>{if(e.key==KEY){try{S=JSON.parse(e.newValue)}catch(x){}refresh()}});
+const sc=t=>Object.values(t.pts).reduce((a,b)=>a+b,0)+t.adj,me=()=>S.teams.find(t=>t.code==ME);
+const active=()=>S.run&&(!S.end||Date.now()<S.end);
+const route=t=>{const i=S.teams.indexOf(t);return[0,1,2,3,4,5].map(j=>(j+i)%6)};
+function st(b,t){if(!t)return'l';if(t.done[b])return'd';if(b==6)return Object.keys(t.done).filter(k=>k<6).length==6?'a':'l';return route(t).find(x=>!t.done[x])==b?'a':'l'}
+function toast(m){const e=$('#toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',2600)}
+function md(h){$('#md').innerHTML=h?`<div class="ov"><div class="card">${h}</div></div>`:''}
+const cl=()=>md('');
+/* ---------- UI ---------- */
+function drawHd(){const t=me();let r='';if(S.end){const d=S.end-Date.now();r=d>0?Math.floor(d/60000)+':'+String(Math.floor(d/1000)%60).padStart(2,'0'):'00:00'}
+$('#hd').innerHTML=`<h1>POLITICA 3D</h1><span class="demo">ДЕМО · локалды сақтау (Supabase қосылмаған)</span><span>${active()?'🟢 Іс-шара белсенді':'🔴 Іс-шара тоқтатылған'} ${r?'⏱ '+r:''}</span><span style="flex:1"></span>${t?`<b>${esc(t.n)} · ${sc(t)} ұпай</b><button class="b s" onclick="prof()">Профиль</button><button class="b s" onclick="out()">Шығу</button>`:''}<button class="b s" onclick="admL()">Әкімші</button>`}
+function drawLb(){const L=[...S.teams].sort((a,b)=>sc(b)-sc(a));$('#lb').innerHTML='<b style="color:var(--g)">🏆 Тікелей рейтинг</b>'+L.map((t,k)=>{const n=Object.keys(t.done).length;return`<div class="row" style="${t.code==ME?'color:var(--g)':''}">${k+1}. <b>${esc(t.n)}</b> — ${sc(t)} ұпай<br><small>Тапсырма: ${n}/7</small><div class="bar"><i style="width:${n/7*100}%"></i></div></div>`}).join('')}
+function refresh(){drawHd();drawLb()}
+setInterval(drawHd,1000);
+function loginV(){md(`<h2 style="color:var(--g)">POLITICA 3D — Кіру</h2><p>Команда кодын енгізіңіз:</p><input id="cd" placeholder="T1-0000"> <button class="b" onclick="login()">Кіру</button>
+<details><summary>Демо кодтар</summary>${S.teams.map(t=>`<div>${esc(t.n)}: <code>${t.code}</code></div>`).join('')}</details>
+<hr><p>Әкімші құпиясөзі:</p><input id="pw" type="password"> <button class="b s" onclick="admLogin()">Әкімші кіру</button>`)}
+function login(){const c=$('#cd').value.trim();if(!S.teams.find(t=>t.code==c))return toast('Код қате');ME=c;try{localStorage.setItem('p3dme',c)}catch(e){}cl();refresh()}
+function out(){ME=null;try{localStorage.removeItem('p3dme')}catch(e){}refresh();loginV()}
+function admL(){loginV()}
+function admLogin(){if($('#pw').value=='admin123'){ADM=true;drawAdm()}else toast('Құпиясөз қате')}
+function prof(){const t=me();md(`<h2>${esc(t.n)}</h2><p>Код: <code>${t.code}</code> · Ұпай: <b>${sc(t)}</b></p><p>Маршрут: ${route(t).map(i=>NM[i]).join(' → ')} → ФИНАЛ</p>${NM.map((n,i)=>`<div class="row">${{d:'✅',a:'🟡',l:'🔒'}[st(i,t)]} ${n} — ${t.pts[i]!=null?t.pts[i]+' ұпай':'—'}</div>`).join('')}<p>Қатысушылар: ${t.ppl?esc(t.ppl).replace(/\n/g,', '):'тіркелмеген'}</p><button class="b" onclick="cl()">Жабу</button>`)}
+/* ---------- Missions ---------- */
+const MISS=[
+[['Макс Вебер бойынша мемлекеттің басты белгісі қандай?',['Заңды физикалық күш қолдану монополиясы','Мұнай байлығы','Ұлттық әнұран','Жоғары салық'],0],['Хейвуд бойынша билік дегеніміз не?',['Бұқараны жаппай қолдау','Басқалардың мінез-құлқына ықпал ету қабілеті','Тек әскери күш','Сайлау нәтижесі'],1],['Сценарий: халық жаңа заңды әділ деп санап, өз еркімен орындайды. Бұл қалай аталады?',['Легитимділік','Цензура','Девальвация','Изоляционизм'],0]],
+[['«Халықтың, халық үшін, халық арқылы» басқару — кімнің анықтамасы?',['Аристотель','Линкольн','Макиавелли','Маркс'],1],['Тікелей демократияға қайсысы жатады?',['Референдум','Мемлекет басшысын тағайындау','Әскери төңкеріс','Билікті мұралау'],0],['Сценарий: заң жобасы екі палатада талқыланады. Бұл қандай парламент?',['Бірпалаталы','Екіпалаталы','Рулық','Жартылай'],1]],
+[['Конституционализм дегеніміз не?',['Биліктің заң арқылы шектелуі','Билікті бір адамға беру','Заңсыз басқару','Тек сайлау өткізу'],0],['Монтескье бойынша билік тармағына жатпайтыны?',['Заң шығарушы','Атқарушы','Сот','Баспасөз қызметі'],3],['Сценарий: сот үкіметтің заңсыз шешімін жойды. Бұл нені көрсетеді?',['Сот тәуелсіздігі және тежемелік-тепе-теңдік','Цензура','Монархия','Автаркия'],0]],
+[['Либерализмнің негізгі құндылығы қайсысы?',['Жеке бостандық','Қатаң иерархия','Таптық күрес','Діни мемлекет'],0],['Идеологияны негізгі идеясымен сәйкестендіріңіз (сүйреңіз немесе басыңыз)',[['Либерализм','Жеке бостандық'],['Консерватизм','Дәстүр және тәртіп'],['Социализм','Қоғамдық теңдік'],['Анархизм','Мемлекетсіз қоғам']]]],
+[['Реализм халықаралық қатынаста нені басты орынға қояды?',['Ұлттық мүдде мен күш','Әлемдік үкімет','Тек сауда','Мәдени алмасу'],0],['БҰҰ Қауіпсіздік Кеңесінде вето құқығы бар тұрақты мүше саны?',['3','5','7','10'],1],['Теорияны мағынасымен сәйкестендіріңіз',[['Реализм','Күш тепе-теңдігі'],['Либерализм','Институттар мен ынтымақтастық'],['Конструктивизм','Идеялар мен сәйкестік'],['Дипломатия','Келіссөз арқылы мүдде үйлестіру']]]],
+[['БАҚ-тың «күн тәртібін қалыптастыру» рөлі нені білдіреді?',['Қай тақырып маңызды болып көрінетінін анықтау','Заң қабылдау','Салық жинау','Сайлау өткізу'],0],['Пропаганда дегеніміз не?',['Пікірді басқаратын жүйелі насихат','Бейтарап статистика','Сот шешімі','Бюджет есебі'],0],['Сценарий: журналист билікті еркін сынай алады. Бұл нені көрсетеді?',['Баспасөз бостандығы — плюралистік қоғам белгісі','Цензура','Тоталитаризм','Автаркия'],0]]];
+const EX=[
+[['Хейвуд бойынша мемлекет қандай белгімен сипатталады?',['Белгілі аумақ пен егемен билік','Тек армия','Тек сайлау','Жеке меншік нарығы'],0],['Егемендік дегеніміз не?',['Мемлекет ішіндегі жоғарғы және соңғы билік','Сыртқы қарыз','Халық саны','Партия мүшелігі'],0],['Авторитарлық режимнің белгісі қайсы?',['Билікті шектейтін тетіктердің әлсіздігі','Еркін сайлау','Күшті сот тәуелсіздігі','Көппартиялылық'],0]],
+[['Плюрализм дегеніміз не?',['Қоғамдағы көптүрлі топтар мен мүдделердің болуы','Бір партияның үстемдігі','Монархия','Әскери билік'],0],['Пропорционалды сайлау жүйесі нені қамтамасыз етеді?',['Партияларға дауыс үлесіне сай орын беруді','Жеңімпазға бәрін беруді','Сайлауды болдырмауды','Президентті тағайындауды'],0],['Өкілді демократия дегеніміз не?',['Халық өз атынан шешім қабылдайтын өкілдерді сайлайды','Барлық шешімді референдум қабылдайды','Билік мұра болады','Билікті әскер алады'],0]],
+[['Билік бөлінісінің мақсаты қандай?',['Билікті теріс пайдаланудың алдын алу','Салықты азайту','Сайлауды жою','Партияларды тарату'],0],['Құқықтық мемлекет дегеніміз не?',['Заң биліктің өзіне де міндетті мемлекет','Заң тек халыққа міндетті мемлекет','Заңсыз мемлекет','Әскери мемлекет'],0],['Конституциялық сот не істейді?',['Заңдардың конституцияға сәйкестігін тексереді','Бюджет жасайды','Президентті сайлайды','Салық жинайды'],0]],
+[['Консерватизмнің негізгі идеясы қайсы?',['Дәстүр мен тұрақтылықты сақтау','Мүлікті жою','Мемлекетті жою','Тек еркін нарық'],0],['Социализм нені басты құндылық деп санайды?',['Теңдік пен ынтымақтастық','Жеке пайда ғана','Дәстүрлі иерархия','Ұлттық шектеу'],0],['Анархизм мемлекетке қалай қарайды?',['Оны қажетсіз әрі зиянды деп санайды','Оны күшейтуді қалайды','Монархияны қолдайды','Тек армияны қалайды'],0]],
+[['Дипломатия дегеніміз не?',['Мемлекеттер арасындағы келіссөздер арқылы қатынас жүргізу','Соғыс жариялау','Тек сауда салығы','Шекараны жабу'],0],['Қауіпсіздік дилеммасы деген не?',['Бір мемлекеттің қауіпсіздік шаралары екіншісін қорқытады','Барлық мемлекет бірдей күшті','Соғыс жоқ','Сауда еркін'],0],['Әлемдік сауда ережелерін қай ұйым реттейді?',['Дүниежүзілік сауда ұйымы','Халықаралық олимпиада комитеті','ФИФА','Интерпол'],0]],
+[['Саяси коммуникацияның мақсаты қандай?',['Саяси хабарларды жеткізу және пікірге ықпал ету','Сот үкімін шығару','Салық есептеу','Заң жобасын жою'],0],['Жалған ақпараттан қорғанудың жолы қайсы?',['Дереккөзді тексеру','Бәрін бөлісу','Тек тақырыпты оқу','Кез келген сайтқа сену'],0],['Қоғамдық пікірді зерттеу құралы қайсы?',['Сауалнама','Цензура','Салық','Парад'],0]]];
+function rng(s){let a=0;for(const c of s)a=(a*31+c.charCodeAt(0))|0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function build(b){const r=rng(ME+'|'+b),all=[...MISS[b],...EX[b]],q=all.filter(s=>typeof s[1][0]=='string'),m=all.filter(s=>typeof s[1][0]!='string'),mix=a=>a.map(v=>[r(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+return[...mix(q).slice(0,m.length?2:3).map(s=>{const ix=mix([0,1,2,3]);return[s[0],ix.map(k=>s[1][k]),ix.indexOf(s[2])]}),...m]}
+let MS;
+const shuf=n=>[...Array(n).keys()].sort(()=>Math.random()-.5);
+function openM(b){MS={b,i:0,a:[],sel:null,ss:build(b)};drawM()}
+function drawM(){const ss=MS.ss,n=ss.length,i=MS.i;
+if(i>=n){const p=MS.a.reduce((s,x)=>s+(x&&x.p||0),0)+20;return md(`<h2>✅ Миссия аяқталды!</h2><p>${NM[MS.b]}</p><p style="font-size:22px">Ұпай: <b style="color:var(--g)">${p}</b> (20 бонусты қоса)</p><button class="b s" onclick="MS.i--;drawM()">Алдыңғы</button><button class="b" onclick="fin(${p})">Сақтап, қалаға оралу</button>`)}
+const s=ss[i];let h=`<small>${NM[MS.b]} · ${i+1}/${n}</small><div class="bar"><i style="width:${i/n*100}%"></i></div><h3>${s[0]}</h3>`,x=MS.a[i],ok;
+if(typeof s[1][0]=='string'){h+=s[1].map((o,k)=>`<button class="o ${x?(k==s[2]?'ok':k==x.k?'no':''):''}" onclick="pick(${k})">${o}</button>`).join('');if(x)h+=x.p?'<p style="color:var(--ok)">✔ Дұрыс! +10</p>':`<p style="color:var(--no)">✘ Қате. Дұрыс жауап: ${s[1][s[2]]}</p>`;ok=!!x}
+else{if(!x)x=MS.a[i]={map:[],ord:shuf(s[1].length),sub:0,p:0};
+h+=s[1].map((p,k)=>{const v=x.map[k];return`<div class="slot ${x.sub?(v==k?'ok':'no'):''}" ondragover="event.preventDefault()" ondrop="drp(event,${k})" onclick="put(${k})"><b>${p[0]}</b> → ${v!=null?s[1][v][1]:'<i>бос</i>'}</div>`}).join('')+'<div>'+x.ord.filter(r=>!x.map.includes(r)).map(r=>`<span class="chip ${MS.sel===r?'sel':''}" draggable="true" ondragstart="event.dataTransfer.setData('text',${r})" onclick="MS.sel=${r};drawM()">${s[1][r][1]}</span>`).join('')+'</div>';
+if(!x.sub)h+=`<button class="b" ${x.map.filter(v=>v!=null).length<s[1].length?'disabled':''} onclick="chk()">Тексеру</button>`;else h+=`<p>Нәтиже: +${x.p} ұпай</p>`;ok=x.sub}
+md(h+`<div style="margin-top:12px"><button class="b s" ${i?'':'disabled'} onclick="MS.i--;MS.sel=null;drawM()">◀ Алдыңғы</button><button class="b" ${ok?'':'disabled'} onclick="MS.i++;MS.sel=null;drawM()">Келесі ▶</button><button class="b s" onclick="cl()">Шығу</button></div>`)}
+function pick(k){if(MS.a[MS.i])return;MS.a[MS.i]={k,p:k==MS.ss[MS.i][2]?10:0};drawM()}
+function asg(k,r){const x=MS.a[MS.i];if(x.sub)return;x.map=x.map.map(v=>v===r?null:v);x.map[k]=r;MS.sel=null;drawM()}
+function drp(e,k){e.preventDefault();asg(k,+e.dataTransfer.getData('text'))}
+function put(k){const x=MS.a[MS.i];if(x.sub)return;if(MS.sel!=null)asg(k,MS.sel);else if(x.map[k]!=null){x.map[k]=null;drawM()}}
+function chk(){const x=MS.a[MS.i];x.sub=1;x.p=5*x.map.filter((v,k)=>v===k).length;drawM()}
+function fin(p){const t=me();if(!t)return;t.pts[MS.b]=p;t.done[MS.b]=1;save();cl();toast('+'+p+' ұпай!')}
+/* ---------- Final simulation ---------- */
+const PO=[['Жемқорлыққа қарсы тәуелсіз орган құру',[15,3,8,2]],['Салықты күрт көтеру',[-12,12,-4,-8]],['Ақпаратты цензурамен шектеу',[-15,0,6,-3]],['Әлеуметтік жәрдемақыны кеңейту',[8,-10,2,15]],['Конституциялық референдум өткізу',[10,-2,10,3]],['Шағын бизнеске гранттар беру',[4,14,2,6]]];
+const IN=['Қоғамдық сенім','Экономикалық тұрақтылық','Саяси тұрақтылық','Әлеуметтік әл-ауқат'];let FS;const SCN=[
+{n:'«Алтыстан»',d:'Инфляция 18%, жемқорлыққа қарсы жаппай наразылық, халықтың сенімі төмен.',s:[35,40,40,40],p:[['Жемқорлыққа қарсы тәуелсіз орган құру',[15,3,8,2]],['Салықты күрт көтеру',[-12,12,-4,-8]],['Әлеуметтік жәрдемақыны кеңейту',[8,-10,2,15]],['Шағын бизнеске гранттар беру',[4,14,2,6]],['Ақпаратты цензурамен шектеу',[-15,0,6,-3]]]},
+{n:'«Тұранстан»',d:'Президент пен парламент арасындағы билік дағдарысы, үкімет құлады, саяси тұрақтылық жоқ.',s:[40,50,25,45],p:[['Билік тармақтарын нақты бөлетін конституциялық реформа',[10,0,15,3]],['Парламенттің мерзімінен бұрын сайлауы',[8,-4,10,2]],['Президентке төтенше өкілеттік беру',[-10,3,6,-2]],['Конституциялық сотты күшейту',[6,0,9,0]],['Оппозициямен коалициялық үкімет құру',[9,-2,12,3]]]},
+{n:'«Нұрланд»',d:'Этникалық және аймақтық шиеленіс, бөлінушілік көңіл-күйі күшейіп барады.',s:[30,50,30,35],p:[['Аймақтарға кең автономия беру',[8,-3,-6,6]],['Ұлтаралық келісім кеңесі және диалог',[10,0,8,5]],['Күштік шаралармен тәртіп орнату',[-14,-3,8,-8]],['Аймақтық инфрақұрылым бағдарламасы',[7,10,3,8]],['Тіл мен мәдениет саясатын түзету',[6,0,5,4]]]},
+{n:'«Сарыарқа»',d:'Халықаралық санкциялар, экспорт құлдырады, ел экономикалық оқшауланып барады.',s:[40,25,45,35],p:[['Көпжақты дипломатиялық келіссөздер',[8,10,6,2]],['Импортты алмастыру және протекционизм',[-2,5,2,-3]],['Көрші елдермен өңірлік сауда одағы',[6,13,4,4]],['Халықаралық ұйымдарға қосылу',[5,8,6,2]],['Шекараны жауып, автаркияға көшу',[-10,-12,-3,-8]]]},
+{n:'«Жетісу»',d:'Жұмыссыздық 15%, жастар мен зейнеткерлер арасында әлеуметтік наразылық өсуде.',s:[35,35,45,25],p:[['Жастарға жұмыс орындары мен кәсіби оқыту',[8,9,2,12]],['Зейнетақы жасын көтеру',[-12,8,-4,-9]],['Тегін медицина мен білімді кеңейту',[9,-9,3,14]],['Шағын бизнеске салық демалысы',[5,10,2,7]],['Жалақыны мемлекеттік реттеу',[3,-6,2,6]]]},
+{n:'«Алатау»',d:'БАҚ-қа сенім жоғалды, жалған ақпарат пен ақпараттық соғыс қоғамды бөліп жатыр.',s:[20,50,40,45],p:[['Тәуелсіз медиа мен журналистерді қорғау заңы',[12,1,8,4]],['Әлеуметтік желіні қатаң цензурамен бақылау',[-14,0,5,-3]],['Медиасауаттылық бағдарламасы',[9,2,4,6]],['Ақпараттың ашықтығы туралы заң',[11,0,7,3]],['Мемлекеттік БАҚ арқылы үнемі үгіт жүргізу',[-9,-1,2,-4]]]}];
+const sc6=()=>SCN[Math.max(0,S.teams.indexOf(me()))%6];
+const ind=()=>sc6().s.map((v,k)=>Math.max(0,Math.min(100,v+FS.p.reduce((s,j)=>s+sc6().p[j][1][k],0))));
+function openF(){FS={p:[],t:''};drawF()}
+function tp(j){const i=FS.p.indexOf(j);if(i>=0)FS.p.splice(i,1);else if(FS.p.length<3)FS.p.push(j);else toast('Ең көбі 3 саясат');drawF()}
+function drawF(){const v=ind();md(`<h2 style="color:var(--g)">МЕМЛЕКЕТТІ ҚҰТҚАР</h2><p>Ел: <b>${sc6().n}</b>. ${sc6().d} Ең көбі 3 саясат таңдап, өз реформаңызды ұсыныңыз.</p>${IN.map((n,k)=>`<div>${n}: <b>${v[k]}</b><div class="bar"><i style="width:${v[k]}%"></i></div></div>`).join('')}<div>${sc6().p.map((p,j)=>`<button class="o ${FS.p.includes(j)?'ok':''}" onclick="tp(${j})">${p[0]}</button>`).join('')}</div><textarea oninput="FS.t=this.value" placeholder="Өз реформаңызды жазыңыз (кемінде 10 таңба)">${esc(FS.t)}</textarea><button class="b" onclick="subF()">Шешімді жіберу</button><button class="b s" onclick="cl()">Жабу</button>`)}
+function subF(){if(!FS.p.length||FS.t.trim().length<10)return toast('Саясат таңдап, реформаны жазыңыз');const v=ind(),p=Math.round(v.reduce((a,b)=>a+b)/4),t=me();t.pts[6]=p;t.done[6]=1;t.sub={sn:sc6().n,pol:FS.p.map(j=>sc6().p[j][0]),txt:FS.t,ind:v};save();md(`<h2>🏁 Шешім жіберілді</h2><p>Қорытынды көрсеткіштер: ${IN.map((n,k)=>n+' '+v[k]).join(' · ')}</p><p style="font-size:22px">Ұпай: <b style="color:var(--g)">${p}</b></p><button class="b" onclick="cl()">Қалаға оралу</button>`)}
+/* ---------- Admin ---------- */
+function drawAdm(){md(`<h2>Әкімші панелі</h2><p>Іс-шара: <b>${active()?'БЕЛСЕНДІ':'ТОҚТАТЫЛҒАН'}</b> <button class="b" onclick="S.run=!S.run;if(S.run&&S.end&&Date.now()>S.end)S.end=0;save();drawAdm()">${S.run?'Тоқтату':'Бастау'}</button> Таймер (мин): <input id="tm" type="number" value="30" style="width:60px"><button class="b s" onclick="S.end=Date.now()+(+$('#tm').value||1)*60000;S.run=true;save();drawAdm()">Қою</button><button class="b s" onclick="S.end=0;save();drawAdm()">Өшіру</button></p><p><input id="nt" placeholder="Жаңа команда атауы"><button class="b" onclick="addT()">Қосу</button></p>${S.teams.map((t,i)=>`<div class="row"><b>${esc(t.n)}</b> · код <code>${t.code}</code> · ${sc(t)} ұпай · ${Object.keys(t.done).length}/7<br><button class="b s" onclick="adj(${i},10)">+10</button><button class="b s" onclick="adj(${i},-10)">−10</button><button class="b s" onclick="S.teams[${i}].code='T${i+1}-'+rc();save();drawAdm()">Жаңа код</button><button class="b s" onclick="S.teams.splice(${i},1);save();drawAdm()">Жою</button><textarea onchange="S.teams[${i}].ppl=this.value;save()" placeholder="Қатысушылар (әр жолға біреу)">${esc(t.ppl)}</textarea>${t.sub?`<div>📝 Финал шешімі (${t.sub.sn||''}): ${t.sub.pol.map(esc).join('; ')} — «${esc(t.sub.txt)}» · көрсеткіштер ${t.sub.ind.join('/')}</div>`:''}</div>`).join('')}<button class="b" onclick="ex()">Экспорт (CSV)</button><button class="b s" onclick="cl()">Жабу</button><textarea id="csv" class="h" style="min-height:140px"></textarea>`)}
+function addT(){const n=$('#nt').value.trim();if(!n)return;S.teams.push({n,code:'T'+(S.teams.length+1)+'-'+rc(),pts:{},done:{},adj:0,ppl:'',sub:null});save();drawAdm()}
+function adj(i,d){S.teams[i].adj+=d;save();drawAdm()}
+function ex(){const e=$('#csv');e.className='';e.value='Команда,Код,Ұпай,Миссия,Қатысушы\n'+[...S.teams].sort((a,b)=>sc(b)-sc(a)).map(t=>[t.n,t.code,sc(t),Object.keys(t.done).length,t.ppl.split('\n').filter(Boolean).length].join(',')).join('\n');e.select();try{navigator.clipboard.writeText(e.value);toast('Көшірілді')}catch(x){}}
+/* ---------- 3D ---------- */
+const cv=$('#cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const sc3=new THREE.Scene();sc3.background=new THREE.Color(0x0a1230);sc3.fog=new THREE.Fog(0x0a1230,50,110);
+const cam3=new THREE.PerspectiveCamera(50,1,.1,200);
+sc3.add(new THREE.AmbientLight(0x8899cc,.8));const dl=new THREE.DirectionalLight(0xfff0c0,1);dl.position.set(20,30,15);sc3.add(dl);
+const stone=new THREE.MeshStandardMaterial({color:0xe3dcc8,roughness:.7}),gold=new THREE.MeshStandardMaterial({color:0xd4af37,metalness:.8,roughness:.3});
+const M=(g,m,x,y,z)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
+const gr=M(new THREE.CircleGeometry(48,48),new THREE.MeshStandardMaterial({color:0x0d1a3d}),0,0,0);gr.rotation.x=-Math.PI/2;sc3.add(gr);
+const rg=M(new THREE.RingGeometry(17.6,18,64),new THREE.MeshBasicMaterial({color:0xd4af37}),0,.03,0);rg.rotation.x=-Math.PI/2;sc3.add(rg);
+const stars=new THREE.BufferGeometry();stars.setAttribute('position',new THREE.Float32BufferAttribute([...Array(600)].map((_,i)=>i%3==1?20+Math.random()*50:(Math.random()-.5)*160),3));sc3.add(new THREE.Points(stars,new THREE.PointsMaterial({color:0xffffff,size:.5})));
+const BG=[],IND=[],B=THREE.BoxGeometry,C=THREE.CylinderGeometry,SP=THREE.SphereGeometry;
+function bld(i){const g=new THREE.Group(),f=i==6,w=f?4:8,h=f?13:5;
+g.add(M(new B(w+1,.6,w*.7+1),gold,0,.3,0),M(new B(w,h,w*.6),stone,0,.6+h/2,0),M(new B(w+.6,.5,w*.6+.6),gold,0,h+.85,0));
+for(let k=0;k<5;k++)g.add(M(new C(.3,.3,h,10),gold,-w/2+.5+k*(w-1)/4,.6+h/2,w*.3+.4));
+const ex=[()=>M(new SP(2.3,16,8,0,6.3,0,1.57),gold,0,h+1.1,0),()=>M(new SP(3,16,8,0,6.3,0,1.57),stone,0,h+1.1,0),()=>{const p=M(new C(w*.5,w*.5,w*.6,3),gold,0,h+1.1+w*.12,0);p.rotation.x=-Math.PI/2;p.scale.z=.5;return p},()=>M(new B(2,5,2),stone,0,h+3.1,0),()=>M(new SP(2,12,10),new THREE.MeshStandardMaterial({color:0xd4af37,wireframe:true}),0,h+3,0),()=>M(new C(.1,.1,6,6),gold,0,h+4,0),()=>M(new THREE.ConeGeometry(1.6,6,8),gold,0,h+4,0)][i];
+g.add(ex());const m=M(new SP(.7,12,12),new THREE.MeshBasicMaterial({color:0x667}),0,h+(i==3||i==5||f?9.5:6.5)-(f?2:0),0);g.add(m);IND[i]=m;
+g.traverse(o=>o.userData.b=i);const a=f?0:(i*Math.PI/3),r=f?0:26;g.position.set(r*Math.sin(a),0,r*Math.cos(a));g.rotation.y=a+Math.PI;sc3.add(g);BG[i]=g}
+for(let i=0;i<7;i++)bld(i);
+let th=.8,ph=.95,rad=60,hov=-1;
+const cam=()=>{cam3.position.set(rad*Math.sin(ph)*Math.sin(th),rad*Math.cos(ph)+2,rad*Math.sin(ph)*Math.cos(th));cam3.lookAt(0,4,0)};
+function zoom(d){rad=Math.max(22,Math.min(85,rad+d));cam()}
+function rs(){R.setSize(innerWidth,innerHeight,false);cam3.aspect=innerWidth/innerHeight;cam3.updateProjectionMatrix()}addEventListener('resize',rs);rs();cam();
+const rcast=new THREE.Raycaster(),mv2=new THREE.Vector2();
+function hit(e){mv2.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);rcast.setFromCamera(mv2,cam3);const h=rcast.intersectObjects(sc3.children,true).find(x=>x.object.userData.b!=null);return h?h.object.userData.b:-1}
+function stT(b){return{d:'✅ Аяқталған',a:'🟡 Қолжетімді',l:'🔒 Құлыптаулы'}[st(b,me())]}
+function act(b){const t=me();if(!t)return loginV();const s=st(b,t);if(s=='d')return toast('Бұл миссия аяқталған');if(s=='l')return toast(b==6?'Алдымен 6 ғимаратты аяқтаңыз':'Құлыптаулы! Келесі: '+NM[route(t).find(x=>!t.done[x])]);if(!active())return toast('Іс-шара тоқтатылған');b==6?openF():openM(b)}
+let dn=0,mvd=0,lx,ly;const tip=$('#tip');
+cv.onpointerdown=e=>{dn=1;mvd=0;lx=e.clientX;ly=e.clientY};
+addEventListener('pointerup',e=>{if(dn&&mvd<6&&e.target==cv){const b=hit(e);if(b>=0)act(b)}dn=0});
+cv.onpointermove=e=>{if(dn){th-=(e.clientX-lx)*.006;ph=Math.max(.25,Math.min(1.4,ph-(e.clientY-ly)*.005));mvd+=Math.abs(e.clientX-lx)+Math.abs(e.clientY-ly);lx=e.clientX;ly=e.clientY;cam()}else{hov=hit(e);cv.style.cursor=hov>=0?'pointer':'grab';if(hov>=0){tip.style.display='block';tip.style.left=e.clientX+14+'px';tip.style.top=e.clientY+14+'px';tip.innerHTML=`<b style="color:var(--g)">${NM[hov]}</b><br>${DS[hov]}<br>${stT(hov)}`}else tip.style.display='none'}};
+cv.onwheel=e=>{e.preventDefault();zoom(e.deltaY*.03)};
+const COL={d:0x3ecf8e,a:0xffd04a,l:0x667799};let T0=0;
+(function loop(t){requestAnimationFrame(loop);const m=me();for(let i=0;i<7;i++){IND[i].material.color.setHex(COL[st(i,m)]);IND[i].position.y+=Math.sin(t*.003+i)*.01;const k=i==hov?1.06:1;BG[i].scale.x+=(k-BG[i].scale.x)*.2;BG[i].scale.y=BG[i].scale.z=BG[i].scale.x}R.render(sc3,cam3)})(0);
+refresh();if(!me())loginV();
+</script></body></html>
